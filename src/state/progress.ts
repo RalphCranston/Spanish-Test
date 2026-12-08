@@ -1,25 +1,48 @@
-const STORAGE_KEY = 'palacio-espanol-progress-v1';
+const STORAGE_KEY = 'palacio-espanol-progress-v2';
+
+export type QuizId =
+  | 'la-clase'
+  | 'las-materias'
+  | 'verbos'
+  | 'preposiciones'
+  | 'dias';
+
+export const ALL_QUIZ_IDS: QuizId[] = [
+  'la-clase',
+  'las-materias',
+  'verbos',
+  'preposiciones',
+  'dias',
+];
 
 export interface ProgressState {
-  discoveredLoci: string[];
-  masteredCards: string[];
-  bestStreak: number;
-  prepositionBest: number;
+  passedQuizzes: Record<QuizId, boolean>;
+}
+
+function emptyPassed(): Record<QuizId, boolean> {
+  return {
+    'la-clase': false,
+    'las-materias': false,
+    verbos: false,
+    preposiciones: false,
+    dias: false,
+  };
 }
 
 function loadState(): ProgressState {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return { discoveredLoci: [], masteredCards: [], bestStreak: 0, prepositionBest: 0 };
+    if (!raw) return { passedQuizzes: emptyPassed() };
     const parsed = JSON.parse(raw) as Partial<ProgressState>;
-    return {
-      discoveredLoci: Array.isArray(parsed.discoveredLoci) ? parsed.discoveredLoci : [],
-      masteredCards: Array.isArray(parsed.masteredCards) ? parsed.masteredCards : [],
-      bestStreak: typeof parsed.bestStreak === 'number' ? parsed.bestStreak : 0,
-      prepositionBest: typeof parsed.prepositionBest === 'number' ? parsed.prepositionBest : 0,
-    };
+    const passed = emptyPassed();
+    if (parsed.passedQuizzes) {
+      for (const id of ALL_QUIZ_IDS) {
+        if (parsed.passedQuizzes[id] === true) passed[id] = true;
+      }
+    }
+    return { passedQuizzes: passed };
   } catch {
-    return { discoveredLoci: [], masteredCards: [], bestStreak: 0, prepositionBest: 0 };
+    return { passedQuizzes: emptyPassed() };
   }
 }
 
@@ -44,34 +67,23 @@ export function onProgressChange(fn: () => void): () => void {
   return () => listeners.delete(fn);
 }
 
-export function markLocusDiscovered(locusId: string): void {
-  if (!state.discoveredLoci.includes(locusId)) {
-    state.discoveredLoci = [...state.discoveredLoci, locusId];
+export function markQuizPassed(id: QuizId): void {
+  if (!state.passedQuizzes[id]) {
+    state = {
+      passedQuizzes: {
+        ...state.passedQuizzes,
+        [id]: true,
+      },
+    };
     saveState();
   }
 }
 
-export function setCardMastered(cardId: string, mastered: boolean): void {
-  const has = state.masteredCards.includes(cardId);
-  if (mastered && !has) {
-    state.masteredCards = [...state.masteredCards, cardId];
-    saveState();
-  } else if (!mastered && has) {
-    state.masteredCards = state.masteredCards.filter((id) => id !== cardId);
-    saveState();
-  }
+export function resetAllQuizzes(): void {
+  state = { passedQuizzes: emptyPassed() };
+  saveState();
 }
 
-export function recordStreak(streak: number): void {
-  if (streak > state.bestStreak) {
-    state.bestStreak = streak;
-    saveState();
-  }
-}
-
-export function recordPrepositionScore(score: number): void {
-  if (score > state.prepositionBest) {
-    state.prepositionBest = score;
-    saveState();
-  }
+export function getPassedCount(): number {
+  return ALL_QUIZ_IDS.filter((id) => state.passedQuizzes[id]).length;
 }

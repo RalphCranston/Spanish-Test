@@ -36,7 +36,7 @@ export function setupXR(): XRSetupHandle {
   camera.position.set(0, 1.6, 0);
 
   const rig = new THREE.Group();
-  rig.position.set(0.35, 0, 2.35);
+  rig.position.set(0, 0, 2.25);
   rig.add(camera);
   scene.add(rig);
 

@@ -1,5 +1,5 @@
-const CACHE = 'palacio-espanol-v2';
-const SHELL = ['./', './index.html', './manifest.webmanifest', './icon.svg'];
+const CACHE = 'palacio-espanol-v3';
+const SHELL = ['./', './index.html', './manifest.webmanifest', './icon.svg', './assets/verb-cards.jpg'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(

@@ -1,161 +1,169 @@
 import * as THREE from 'three';
-import { DECKS, LOCUS_OBJECTS, type DeckId } from './data/curriculum';
 import { buildClassroom } from './scene/classroom';
-import { createLocusPanel, type GameMode } from './ui/locusPanel';
-import { createFlashcardBoard } from './ui/flashcardBoard';
-import { createPrepositionGame } from './games/prepositionGame';
-import { createCanvasTexture } from './ui/canvasTexture';
+import { createChalkboardHud, QUIZ_LIST } from './ui/chalkboardHud';
 import { setupXR } from './vr/xrSetup';
 import { createLocomotion } from './vr/locomotion';
-import { getProgress, onProgressChange } from './state/progress';
+import { createSlingshot, type ShootTarget } from './vr/slingshot';
+import { createLaClaseQuiz } from './games/laClaseQuiz';
+import { createMateriasQuiz } from './games/materiasQuiz';
+import { createVerbosQuiz } from './games/verbosQuiz';
+import { createPrepositionQuiz } from './games/prepositionGame';
+import { createDiasQuiz } from './games/diasQuiz';
+import type { QuizController } from './games/quizTypes';
+import { getPassedCount, getProgress, onProgressChange, type QuizId } from './state/progress';
 
 const xr = setupXR();
 const classroom = buildClassroom();
-const locusPanel = createLocusPanel();
-const flashcardBoard = createFlashcardBoard();
-const prepGame = createPrepositionGame();
-
 xr.scene.add(classroom.root);
-xr.scene.add(locusPanel.group);
-xr.scene.add(locusPanel.quizBanner);
-xr.scene.add(flashcardBoard.group);
-xr.scene.add(prepGame.group);
 
-// In-VR Mode Toggle button on the front wall next to the chalkboard
-let vrQuizBtnTex: THREE.CanvasTexture | null = null;
-const vrQuizBtnMat = new THREE.MeshBasicMaterial({ transparent: true });
-const vrQuizBtn = new THREE.Mesh(new THREE.PlaneGeometry(0.95, 0.28), vrQuizBtnMat);
-vrQuizBtn.position.set(-2.75, 1.75, -3.62);
-vrQuizBtn.userData.uiAction = 'toggle-quiz-mode';
-xr.scene.add(vrQuizBtn);
+const slingshot = createSlingshot(xr.scene);
+slingshot.attachToParent(xr.camera, true);
 
-const renderVrQuizBtn = (mode: GameMode) => {
-  if (vrQuizBtnTex) vrQuizBtnTex.dispose();
-  vrQuizBtnTex = createCanvasTexture(
-    {
-      width: 384,
-      height: 112,
-      background: mode === 'quiz' ? '#d97706' : '#1e293b',
-      borderColor: '#fbbf24',
-      borderWidth: 6,
-      radius: 20,
-    },
-    (ctx, w, h) => {
-      ctx.fillStyle = mode === 'quiz' ? '#0f172a' : '#f8fafc';
-      ctx.font = 'bold 34px system-ui, sans-serif';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(mode === 'quiz' ? '✓ Exit Loci Quiz' : '🎯 Start Loci Quiz', w / 2, h / 2);
-    }
-  );
-  vrQuizBtnMat.map = vrQuizBtnTex;
-  vrQuizBtnMat.needsUpdate = true;
+let activeQuiz: QuizController | null = null;
+
+const returnToMenu = () => {
+  if (activeQuiz) {
+    activeQuiz.stop();
+    activeQuiz = null;
+  }
+  classroom.setDecorVisible(true);
+  hud.setMenuMode(true);
+  hud.refreshTally();
+  syncDesktopHudButtons();
 };
+
+const hud = createChalkboardHud(
+  (id) => startQuiz(id),
+  returnToMenu,
+  () => activeQuiz?.repeatPrompt()
+);
+xr.scene.add(hud.group);
+
+const quizzes = new Map<QuizId, QuizController>();
+const registerQuiz = (q: QuizController) => {
+  quizzes.set(q.id, q);
+  xr.scene.add(q.group);
+};
+
+registerQuiz(createLaClaseQuiz(hud, returnToMenu));
+registerQuiz(createMateriasQuiz(hud, classroom.deskTopCenter, xr.camera, returnToMenu));
+registerQuiz(createVerbosQuiz(hud, returnToMenu));
+registerQuiz(createPrepositionQuiz(hud, returnToMenu));
+registerQuiz(createDiasQuiz(hud, returnToMenu));
+
+function startQuiz(id: QuizId): void {
+  if (activeQuiz) activeQuiz.stop();
+  const next = quizzes.get(id) ?? null;
+  activeQuiz = next;
+  if (!next) {
+    returnToMenu();
+    return;
+  }
+  classroom.setDecorVisible(id !== 'la-clase');
+  hud.setMenuMode(false);
+  next.start();
+  syncDesktopHudButtons();
+}
+
+function isSlingshotActive(): boolean {
+  if (!activeQuiz) return true; // Menu uses slingshot!
+  return activeQuiz.id === 'la-clase' || activeQuiz.id === 'verbos' || activeQuiz.id === 'dias';
+}
 
 const locomotion = createLocomotion(xr.rig, xr.camera, classroom.roomBounds, xr.renderer.domElement);
 
-// Combined raycast target list
-const getAllTargets = (): THREE.Object3D[] => {
-  const targets: THREE.Object3D[] = [
-    ...classroom.interactiveMeshes,
-    ...flashcardBoard.interactiveMeshes,
-    ...prepGame.interactiveMeshes,
-    vrQuizBtn,
-  ];
-  if (locusPanel.group.visible) {
-    targets.push(...locusPanel.interactiveMeshes);
-  }
-  return targets;
-};
-
 // Desktop HUD wiring
-const btnExplore = document.getElementById('btn-mode-explore') as HTMLButtonElement;
-const btnQuiz = document.getElementById('btn-mode-quiz') as HTMLButtonElement;
-const btnSummon = document.getElementById('btn-summon-board') as HTMLButtonElement;
-const btnGotoPrep = document.getElementById('btn-goto-prep') as HTMLButtonElement;
-const deckSelect = document.getElementById('deck-select') as HTMLSelectElement;
+const hudButtonsWrap = document.getElementById('hud-quiz-buttons') as HTMLDivElement;
 const hudStats = document.getElementById('hud-stats') as HTMLDivElement;
+const btnMenuHud = document.getElementById('btn-menu-hud') as HTMLButtonElement;
+const btnRepeatHud = document.getElementById('btn-repeat-hud') as HTMLButtonElement;
 
-for (const deck of DECKS) {
-  const opt = document.createElement('option');
-  opt.value = deck.id;
-  opt.textContent = deck.title;
-  deckSelect.appendChild(opt);
+const quizBtnById = new Map<QuizId, HTMLButtonElement>();
+for (const meta of QUIZ_LIST) {
+  const btn = document.createElement('button');
+  btn.className = 'hud-btn';
+  btn.textContent = `${meta.num}. ${meta.title}`;
+  btn.addEventListener('click', () => startQuiz(meta.id));
+  hudButtonsWrap.appendChild(btn);
+  quizBtnById.set(meta.id, btn);
 }
 
-const syncModeUI = (mode: GameMode) => {
-  locusPanel.setMode(mode);
-  renderVrQuizBtn(mode);
-  btnExplore.classList.toggle('active', mode === 'explore');
-  btnQuiz.classList.toggle('active', mode === 'quiz');
-  if (mode === 'explore') {
-    for (const def of LOCUS_OBJECTS) classroom.markLocusFound(def.id, false);
-  }
-};
+btnMenuHud.addEventListener('click', returnToMenu);
+btnRepeatHud.addEventListener('click', () => activeQuiz?.repeatPrompt());
 
-syncModeUI('explore');
-
-btnExplore.addEventListener('click', () => syncModeUI('explore'));
-btnQuiz.addEventListener('click', () => syncModeUI('quiz'));
-btnSummon.addEventListener('click', () => {
-  flashcardBoard.summonInFrontOf(xr.rig.position, locomotion.getDesktopYaw());
-});
-btnGotoPrep.addEventListener('click', () => {
-  xr.rig.position.set(1.4, 0, 2.3);
-  xr.rig.rotation.y = 0;
-  locomotion.setDesktopYaw(0);
-});
-deckSelect.addEventListener('change', () => {
-  flashcardBoard.setDeck(deckSelect.value as DeckId);
-});
-
-const refreshStats = () => {
+function syncDesktopHudButtons(): void {
   const p = getProgress();
-  hudStats.textContent = `Loci discovered: ${p.discoveredLoci.length}/${LOCUS_OBJECTS.length} · Cards mastered: ${p.masteredCards.length} · Best quiz streak: ${p.bestStreak} · ¿Dónde está? best: ${p.prepositionBest}/10`;
+  const passed = getPassedCount();
+  for (const meta of QUIZ_LIST) {
+    const btn = quizBtnById.get(meta.id);
+    if (!btn) continue;
+    const isPassed = p.passedQuizzes[meta.id];
+    const isActive = activeQuiz?.id === meta.id;
+    btn.textContent = `${isPassed ? '✓ ' : ''}${meta.num}. ${meta.title}`;
+    btn.classList.toggle('active', isActive);
+    btn.classList.toggle('passed', isPassed && !isActive);
+  }
+  hudStats.textContent = `Chalkboard Tally: ${passed}/5 passed`;
+}
+
+syncDesktopHudButtons();
+onProgressChange(() => {
+  hud.refreshTally();
+  syncDesktopHudButtons();
+});
+
+// VR session attach/detach slingshot
+xr.renderer.xr.addEventListener('sessionstart', () => {
+  slingshot.attachToParent(xr.controllers[1].controller, false);
+});
+xr.renderer.xr.addEventListener('sessionend', () => {
+  slingshot.attachToParent(xr.camera, true);
+  slingshot.updateVrArc(new THREE.Vector3(), new THREE.Vector3(0, 0, -1), false);
+});
+
+const getShootTargets = (): ShootTarget[] => {
+  const list = [...hud.getShootTargets()];
+  if (activeQuiz) list.push(...activeQuiz.getShootTargets());
+  return list;
 };
-refreshStats();
-onProgressChange(refreshStats);
 
-// Unified interaction handler (VR trigger & desktop click)
-const handleHit = (hit: THREE.Intersection | null) => {
-  if (!hit) return;
-  const obj = hit.object;
+const getClickTargets = (): THREE.Object3D[] => {
+  const list = [...hud.getClickTargets()];
+  if (activeQuiz) list.push(...activeQuiz.getClickTargets());
+  return list;
+};
 
-  const uiAction = obj.userData.uiAction as string | undefined;
-  if (uiAction) {
-    if (uiAction === 'toggle-quiz-mode') {
-      syncModeUI(locusPanel.getMode() === 'explore' ? 'quiz' : 'explore');
-      return;
-    }
-    if (prepGame.handleAction(uiAction)) {
-      return;
-    }
-    if (flashcardBoard.handleAction(uiAction)) {
-      deckSelect.value = flashcardBoard.getDeckId();
-      return;
-    }
-    locusPanel.handleButtonAction(uiAction);
+const handleDirectClick = (obj: THREE.Object3D): void => {
+  const onTrigger = obj.userData.onTrigger as (() => void) | undefined;
+  if (onTrigger) {
+    onTrigger();
     return;
   }
-
-  const locusId = obj.userData.locusId as string | undefined;
-  if (locusId) {
-    const inst = classroom.loci.get(locusId);
-    if (inst) {
-      locusPanel.handleLocusSelected(inst.def, inst.anchorLocal, classroom.markLocusFound);
-    }
-  }
+  activeQuiz?.handleClick?.(obj);
 };
 
 // VR Controller select events
-for (const ctrlHandle of xr.controllers) {
-  ctrlHandle.controller.addEventListener('selectstart', () => {
-    const hit = xr.raycastController(ctrlHandle.controller, getAllTargets());
-    handleHit(hit);
-  });
-}
+const ctrlOrigin = new THREE.Vector3();
+const ctrlDir = new THREE.Vector3();
+const ctrlQuat = new THREE.Quaternion();
 
-// Desktop pointer hover & click
+xr.controllers.forEach((ctrlHandle, idx) => {
+  ctrlHandle.controller.addEventListener('selectstart', () => {
+    const slingMode = isSlingshotActive();
+    if (slingMode && idx === 1) {
+      ctrlHandle.controller.getWorldPosition(ctrlOrigin);
+      ctrlHandle.controller.getWorldQuaternion(ctrlQuat);
+      ctrlDir.set(0, 0, -1).applyQuaternion(ctrlQuat).normalize();
+      slingshot.fireFromRay(ctrlOrigin, ctrlDir);
+      return;
+    }
+
+    const hit = xr.raycastController(ctrlHandle.controller, getClickTargets());
+    if (hit) handleDirectClick(hit.object);
+  });
+});
+
+// Desktop mouse interaction
 const mouseNdc = new THREE.Vector2();
 let pointerDownPos = { x: 0, y: 0 };
 
@@ -173,57 +181,74 @@ xr.renderer.domElement.addEventListener('pointerup', (e) => {
   if (xr.renderer.xr.isPresenting || e.button !== 0) return;
   const dist = Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y);
   if (dist > 6) return;
+
   mouseNdc.x = (e.clientX / window.innerWidth) * 2 - 1;
   mouseNdc.y = -(e.clientY / window.innerHeight) * 2 + 1;
-  const hit = xr.raycastMouse(mouseNdc, getAllTargets());
-  handleHit(hit);
+  xr.raycaster.setFromCamera(mouseNdc, xr.camera);
+
+  if (isSlingshotActive()) {
+    const origin = new THREE.Vector3();
+    slingshot.model.getWorldPosition(origin);
+    const targetPoint = xr.raycaster.ray.origin
+      .clone()
+      .addScaledVector(xr.raycaster.ray.direction, 6.0);
+    const shotDir = targetPoint.sub(origin).normalize();
+    slingshot.fireFromRay(origin, shotDir);
+  } else {
+    const hit = xr.raycastMouse(mouseNdc, getClickTargets());
+    if (hit) handleDirectClick(hit.object);
+  }
 });
 
 // Animation Loop
 let lastTime = performance.now();
-const camWorldPos = new THREE.Vector3();
+const aimTarget = new THREE.Vector3();
 
 xr.renderer.setAnimationLoop((now) => {
   const dt = Math.min(0.05, (now - lastTime) / 1000);
   lastTime = now;
 
   const session = xr.renderer.xr.getSession();
+  const slingMode = isSlingshotActive();
+  slingshot.setVisible(slingMode);
+
   locomotion.update(dt, session, xr.camera);
-
   classroom.update(now / 1000);
-  flashcardBoard.update(dt);
-  prepGame.update(dt);
-
-  xr.camera.getWorldPosition(camWorldPos);
-  locusPanel.update(camWorldPos);
-
-  const targets = getAllTargets();
-  let hoveredLocus: string | null = null;
+  activeQuiz?.update(dt);
+  slingshot.update(dt, getShootTargets());
 
   if (session) {
-    for (const ctrlHandle of xr.controllers) {
-      const hit = xr.raycastController(ctrlHandle.controller, targets);
-      if (hit) {
-        ctrlHandle.dot.position.copy(hit.point);
-        ctrlHandle.dot.visible = true;
-        const lid = hit.object.userData.locusId as string | undefined;
-        if (lid) hoveredLocus = lid;
-      } else {
+    xr.controllers.forEach((ctrlHandle, idx) => {
+      ctrlHandle.line.visible = !slingMode || idx === 0;
+      if (slingMode && idx === 1) {
+        ctrlHandle.controller.getWorldPosition(ctrlOrigin);
+        ctrlHandle.controller.getWorldQuaternion(ctrlQuat);
+        ctrlDir.set(0, 0, -1).applyQuaternion(ctrlQuat).normalize();
+        slingshot.updateVrArc(ctrlOrigin, ctrlDir, true);
         ctrlHandle.dot.visible = false;
+      } else {
+        const hit = xr.raycastController(ctrlHandle.controller, getClickTargets());
+        if (hit) {
+          ctrlHandle.dot.position.copy(hit.point);
+          ctrlHandle.dot.visible = true;
+        } else {
+          ctrlHandle.dot.visible = false;
+        }
       }
-    }
+    });
   } else {
-    for (const ctrlHandle of xr.controllers) ctrlHandle.dot.visible = false;
-    const hit = xr.raycastMouse(mouseNdc, targets);
-    if (hit) {
-      const lid = hit.object.userData.locusId as string | undefined;
-      if (lid) hoveredLocus = lid;
-      xr.renderer.domElement.style.cursor = 'pointer';
+    for (const c of xr.controllers) c.dot.visible = false;
+    slingshot.updateVrArc(ctrlOrigin, ctrlDir, false);
+    if (slingMode) {
+      xr.raycaster.setFromCamera(mouseNdc, xr.camera);
+      aimTarget.copy(xr.raycaster.ray.origin).addScaledVector(xr.raycaster.ray.direction, 6);
+      slingshot.aimDesktopAt(aimTarget);
+      xr.renderer.domElement.style.cursor = 'crosshair';
     } else {
-      xr.renderer.domElement.style.cursor = 'default';
+      const hit = xr.raycastMouse(mouseNdc, getClickTargets());
+      xr.renderer.domElement.style.cursor = hit ? 'pointer' : 'default';
     }
   }
 
-  classroom.setHoveredLocus(hoveredLocus);
   xr.renderer.render(xr.scene, xr.camera);
 });

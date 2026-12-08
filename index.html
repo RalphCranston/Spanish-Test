@@ -30,8 +30,8 @@
         display: flex;
         flex-direction: column;
         gap: 8px;
-        max-width: 340px;
-        background: rgba(15, 23, 42, 0.82);
+        max-width: 350px;
+        background: rgba(15, 23, 42, 0.84);
         backdrop-filter: blur(8px);
         border: 1px solid rgba(255, 255, 255, 0.14);
         border-radius: 12px;
@@ -62,7 +62,7 @@
         background: #1e293b;
         color: #f8fafc;
         border-radius: 8px;
-        padding: 6px 10px;
+        padding: 6px 9px;
         font-size: 12px;
         font-weight: 600;
         cursor: pointer;
@@ -75,33 +75,28 @@
         border-color: #fbbf24;
         color: #0f172a;
       }
-      select.hud-select {
-        width: 100%;
-        background: #1e293b;
-        color: #f8fafc;
-        border: 1px solid rgba(255, 255, 255, 0.2);
-        border-radius: 8px;
-        padding: 6px 8px;
-        font-size: 12px;
+      .hud-btn.passed {
+        background: #14532d;
+        border-color: #4ade80;
+        color: #dcfce7;
       }
       #hud-stats {
-        font-size: 11px;
-        color: #94a3b8;
+        font-size: 12px;
+        font-weight: 600;
+        color: #fde68a;
       }
     </style>
   </head>
   <body>
     <div id="hud">
       <h1>Palacio de Español VR</h1>
-      <p>Point &amp; click objects to study (Method of Loci), or use the 3D Flashcard Board. Desktop: WASD move, right-drag look, click objects.</p>
+      <p>Shoot quizzes on the chalkboard with the slingshot (or use buttons below). Desktop: Click = Shoot / Place, WASD = Move, Right-drag = Look.</p>
+      <div class="hud-row" id="hud-quiz-buttons"></div>
       <div class="hud-row">
-        <button class="hud-btn active" id="btn-mode-explore">Explore Loci</button>
-        <button class="hud-btn" id="btn-mode-quiz">Loci Quiz</button>
-        <button class="hud-btn" id="btn-summon-board">Bring Cards Here</button>
-        <button class="hud-btn" id="btn-goto-prep">¿Dónde está? Game</button>
+        <button class="hud-btn" id="btn-menu-hud">↩ Chalkboard Menu</button>
+        <button class="hud-btn" id="btn-repeat-hud">🔊 Repetir</button>
       </div>
-      <select id="deck-select" class="hud-select" aria-label="Study Deck"></select>
-      <div id="hud-stats">Loci discovered: 0/16 · Cards mastered: 0</div>
+      <div id="hud-stats">Chalkboard Tally: 0/5 passed</div>
     </div>
 
     <script type="module" src="/src/main.ts"></script>
