@@ -35,7 +35,8 @@ const returnToMenu = () => {
 const hud = createChalkboardHud(
   (id) => startQuiz(id),
   returnToMenu,
-  () => activeQuiz?.repeatPrompt()
+  () => activeQuiz?.repeatPrompt(),
+  () => activeQuiz?.showHint()
 );
 xr.scene.add(hud.group);
 
@@ -77,6 +78,7 @@ const hudButtonsWrap = document.getElementById('hud-quiz-buttons') as HTMLDivEle
 const hudStats = document.getElementById('hud-stats') as HTMLDivElement;
 const btnMenuHud = document.getElementById('btn-menu-hud') as HTMLButtonElement;
 const btnRepeatHud = document.getElementById('btn-repeat-hud') as HTMLButtonElement;
+const btnHintHud = document.getElementById('btn-hint-hud') as HTMLButtonElement;
 
 const quizBtnById = new Map<QuizId, HTMLButtonElement>();
 for (const meta of QUIZ_LIST) {
@@ -90,6 +92,7 @@ for (const meta of QUIZ_LIST) {
 
 btnMenuHud.addEventListener('click', returnToMenu);
 btnRepeatHud.addEventListener('click', () => activeQuiz?.repeatPrompt());
+btnHintHud.addEventListener('click', () => activeQuiz?.showHint());
 
 function syncDesktopHudButtons(): void {
   const p = getProgress();

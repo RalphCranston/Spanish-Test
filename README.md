@@ -18,7 +18,8 @@ Shoot any quiz card on the front chalkboard with your slingshot to begin:
 
 ### Meta Quest 3 (In VR)
 - **Right Controller Trigger:** Fire the 3D slingshot (Quizzes 1, 3, 5 & Chalkboard Menu) or pick up / place items (Quizzes 2 & 4).
-- **Left Controller Trigger:** Laser pointer click for `🔊 Repetir` / `↩ Menú` or picking up/placing items.
+- **Left Controller Trigger:** Laser pointer click for `🔊 Repetir`, `💡 Pista` (Hint), `↩ Menú`, or picking up/placing items.
+- **Hint Mechanic (`💡 Pista` / `💡 Hint`):** Reveals the English answer as first-and-last-letter blanks (e.g., `to b_y`, `the w____w`). Hinted words still succeed/explode when answered, then return later so you must answer without a hint to truly clear them!
 - **Left Thumbstick:** Smooth walk around the classroom.
 - **Right Thumbstick:** 30° snap turn.
 

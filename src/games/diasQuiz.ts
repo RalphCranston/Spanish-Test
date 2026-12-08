@@ -5,7 +5,7 @@ import { markQuizPassed } from '../state/progress';
 import type { ChalkboardHudHandle } from '../ui/chalkboardHud';
 import { createCanvasTexture, drawWrappedText } from '../ui/canvasTexture';
 import type { ShootTarget } from '../vr/slingshot';
-import { shuffle, type QuizController } from './quizTypes';
+import { formatHintMask, requeueLater, shuffle, type QuizController } from './quizTypes';
 
 interface DiaItem {
   id: string;
@@ -32,6 +32,7 @@ interface TileEntry {
   def: DiaItem;
   mesh: THREE.Mesh;
   alive: boolean;
+  respawnTimer: number;
 }
 
 export function createDiasQuiz(
@@ -66,7 +67,7 @@ export function createDiasQuiz(
       new THREE.MeshBasicMaterial({ map: tex })
     );
     group.add(mesh);
-    return { def, mesh, alive: true };
+    return { def, mesh, alive: true, respawnTimer: 0 };
   });
 
   // 4-4-3 layout on chalkboard
@@ -87,26 +88,32 @@ export function createDiasQuiz(
   let active = false;
   let queue: TileEntry[] = [];
   let current: TileEntry | null = null;
+  let usedHint = false;
+  let clearedCount = 0;
 
-  const updateBanner = () => {
+  const updateBanner = (hintLine?: string) => {
     if (!current) return;
-    hud.setPrompt(
-      `Dispara a: ${current.def.spanish}`,
-      `Quiz 5: Los Días de la Semana  ·  Remaining: ${queue.length + 1}/${entries.length}`
-    );
+    const sub =
+      hintLine ?? `Quiz 5: Los Días de la Semana  ·  Cleared: ${clearedCount}/${entries.length}`;
+    hud.setPrompt(`Dispara a: ${current.def.spanish}`, sub);
   };
 
   const advance = () => {
+    usedHint = false;
     current = queue.shift() ?? null;
     if (!current) {
       markQuizPassed('dias');
       playChime('victory');
       hud.refreshTally();
-      hud.setPrompt('¡Excelente! Quiz 5 Passed!', 'All 11 days & time phrases cleared!');
+      hud.setPrompt('¡Excelente! Quiz 5 Passed!', 'All 11 days & time phrases mastered!');
       setTimeout(() => {
         if (active) onComplete();
       }, 2200);
       return;
+    }
+    if (current.respawnTimer > 0) {
+      current.respawnTimer = 0;
+      current.mesh.visible = true;
     }
     updateBanner();
     speakSpanish(current.def.spanish);
@@ -118,9 +125,12 @@ export function createDiasQuiz(
     start() {
       active = true;
       group.visible = true;
+      clearedCount = 0;
+      usedHint = false;
       const shuffledSlots = shuffle(slots);
       entries.forEach((e, idx) => {
         e.alive = true;
+        e.respawnTimer = 0;
         e.mesh.visible = true;
         const [x, y] = shuffledSlots[idx];
         e.mesh.position.set(x, y, boardZ);
@@ -136,18 +146,30 @@ export function createDiasQuiz(
     repeatPrompt() {
       if (current) speakSpanish(current.def.spanish);
     },
+    showHint() {
+      if (!active || !current) return;
+      usedHint = true;
+      playChime('select');
+      updateBanner(`💡 Hint: ${formatHintMask(current.def.english)}  (Answer without hint later to clear!)`);
+    },
     getShootTargets(): ShootTarget[] {
       if (!active) return [];
       return entries
-        .filter((e) => e.alive)
+        .filter((e) => e.alive && e.mesh.visible)
         .map((e) => ({
           id: `dia:${e.def.id}`,
           mesh: e.mesh,
           onHit: () => {
             if (!current) return 'bounce';
             if (e.def.id === current.def.id) {
-              e.alive = false;
               e.mesh.visible = false;
+              if (usedHint) {
+                e.respawnTimer = 1.6;
+                requeueLater(queue, e);
+              } else {
+                e.alive = false;
+                clearedCount += 1;
+              }
               advance();
               return 'explode';
             }
@@ -159,6 +181,17 @@ export function createDiasQuiz(
     getClickTargets() {
       return [];
     },
-    update() {},
+    update(dt) {
+      if (!active) return;
+      for (const e of entries) {
+        if (e.respawnTimer > 0) {
+          e.respawnTimer -= dt;
+          if (e.respawnTimer <= 0) {
+            e.respawnTimer = 0;
+            e.mesh.visible = true;
+          }
+        }
+      }
+    },
   };
 }

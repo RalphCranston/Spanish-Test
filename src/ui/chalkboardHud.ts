@@ -38,7 +38,8 @@ export interface ChalkboardHudHandle {
 export function createChalkboardHud(
   onStartQuiz: (id: QuizId) => void,
   onReturnMenu: () => void,
-  onRepeatPrompt: () => void
+  onRepeatPrompt: () => void,
+  onHint: () => void
 ): ChalkboardHudHandle {
   const group = new THREE.Group();
   const boardZ = -ROOM_D / 2 + 0.09;
@@ -89,7 +90,8 @@ export function createChalkboardHud(
     return mesh;
   };
 
-  const btnRepeat = makeSideBtn('🔊 Repetir', 'hud-repeat', -2.18, 3.24, 0.78, 0.28, '#0284c7', onRepeatPrompt);
+  const btnRepeat = makeSideBtn('🔊 Repetir', 'hud-repeat', -2.18, 3.38, 0.78, 0.24, '#0284c7', onRepeatPrompt);
+  const btnHint = makeSideBtn('💡 Pista', 'hud-hint', -2.18, 3.08, 0.78, 0.24, '#7c3aed', onHint);
   const btnMenu = makeSideBtn('↩ Menú', 'hud-menu', 2.18, 3.24, 0.78, 0.28, '#b45309', onReturnMenu);
 
   // Menu Quiz Buttons (5 cards on chalkboard + Reset Tally)
@@ -262,6 +264,7 @@ export function createChalkboardHud(
     menuGroup.visible = menu;
     menuTitleMesh.visible = menu;
     btnRepeat.visible = !menu;
+    btnHint.visible = !menu;
     btnMenu.visible = !menu;
     if (menu) {
       currentHeadline = '¡Elige un examen! Shoot a quiz on the board';
@@ -313,6 +316,14 @@ export function createChalkboardHud(
             },
           },
           {
+            id: 'hud:hint',
+            mesh: btnHint,
+            onHit: () => {
+              (btnHint.userData.onTrigger as () => void)();
+              return 'explode';
+            },
+          },
+          {
             id: 'hud:menu',
             mesh: btnMenu,
             onHit: () => {
@@ -328,7 +339,7 @@ export function createChalkboardHud(
       if (isMenuMode) {
         return [...menuCardMeshes.map((m) => m.mesh), btnReset];
       }
-      return [btnRepeat, btnMenu];
+      return [btnRepeat, btnHint, btnMenu];
     },
   };
 }

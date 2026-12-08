@@ -1,4 +1,4 @@
-const CACHE = 'palacio-espanol-v3';
+const CACHE = 'palacio-espanol-v4';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icon.svg', './assets/verb-cards.jpg'];
 
 self.addEventListener('install', (event) => {

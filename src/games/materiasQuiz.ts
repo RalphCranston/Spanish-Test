@@ -3,7 +3,7 @@ import { playChime, speakSpanish } from '../audio/speech';
 import { markQuizPassed } from '../state/progress';
 import type { ChalkboardHudHandle } from '../ui/chalkboardHud';
 import { createCanvasTexture, drawWrappedText } from '../ui/canvasTexture';
-import { shuffle, type QuizController } from './quizTypes';
+import { formatHintMask, requeueLater, shuffle, type QuizController } from './quizTypes';
 
 interface MateriaDef {
   id: string;
@@ -73,6 +73,7 @@ interface BookEntry {
   homeRotY: number;
   placed: boolean;
   shakeTimer: number;
+  returnTimer: number;
 }
 
 const BOOK_THICKNESS = 0.026;
@@ -145,6 +146,7 @@ export function createMateriasQuiz(
       homeRotY: spot[3],
       placed: false,
       shakeTimer: 0,
+      returnTimer: 0,
     };
   });
 
@@ -168,6 +170,7 @@ export function createMateriasQuiz(
   let currentTarget: BookEntry | null = null;
   let heldBook: BookEntry | null = null;
   let placedCount = 0;
+  let usedHint = false;
 
   const promptFor = (entry: BookEntry): string => {
     const subjectOnly = entry.def.spanish.replace(/^(el|la|los|las)\s+/i, '');
@@ -176,16 +179,19 @@ export function createMateriasQuiz(
       : `Pon el libro de ${subjectOnly} encima de ese.`;
   };
 
-  const updateBanner = () => {
+  const updateBanner = (hintLine?: string) => {
     if (!currentTarget) return;
     const line = promptFor(currentTarget);
-    const sub = heldBook
-      ? `Holding: ${heldBook.def.english} — Click the glowing pad on the teacher's desk!`
-      : `Quiz 2: Las Materias  ·  Stacked: ${placedCount}/${entries.length}`;
+    const sub =
+      hintLine ??
+      (heldBook
+        ? `Holding: ${heldBook.def.english} — Click the glowing pad on the teacher's desk!`
+        : `Quiz 2: Las Materias  ·  Stacked: ${placedCount}/${entries.length}`);
     hud.setPrompt(line, sub);
   };
 
   const advance = () => {
+    usedHint = false;
     heldBook = null;
     stackTarget.visible = false;
     currentTarget = queue.shift() ?? null;
@@ -198,6 +204,12 @@ export function createMateriasQuiz(
         if (active) onComplete();
       }, 2200);
       return;
+    }
+    if (currentTarget.returnTimer > 0) {
+      currentTarget.returnTimer = 0;
+      currentTarget.placed = false;
+      currentTarget.mesh.position.copy(currentTarget.homePos);
+      currentTarget.mesh.rotation.set(0, currentTarget.homeRotY, 0);
     }
     updateBanner();
     speakSpanish(promptFor(currentTarget));
@@ -214,6 +226,7 @@ export function createMateriasQuiz(
       group.visible = true;
       placedCount = 0;
       heldBook = null;
+      usedHint = false;
       const shuffledSpots = shuffle(SCATTER_SPOTS);
       entries.forEach((e, idx) => {
         const s = shuffledSpots[idx];
@@ -223,6 +236,7 @@ export function createMateriasQuiz(
         e.mesh.rotation.set(0, e.homeRotY, 0);
         e.placed = false;
         e.shakeTimer = 0;
+        e.returnTimer = 0;
       });
       queue = shuffle(entries);
       advance();
@@ -236,6 +250,12 @@ export function createMateriasQuiz(
     },
     repeatPrompt() {
       if (currentTarget) speakSpanish(promptFor(currentTarget));
+    },
+    showHint() {
+      if (!active || !currentTarget) return;
+      usedHint = true;
+      playChime('select');
+      updateBanner(`💡 Hint: ${formatHintMask(currentTarget.def.english)}  (Answer without hint later to keep stacked!)`);
     },
     getShootTargets() {
       return [];
@@ -252,14 +272,19 @@ export function createMateriasQuiz(
       if (!active || !currentTarget) return;
 
       if (obj.userData.stackDrop && heldBook) {
-        heldBook.placed = true;
         heldBook.mesh.position.set(
           deskTopCenter.x + (Math.random() - 0.5) * 0.015,
           deskTopCenter.y + BOOK_THICKNESS * 0.5 + placedCount * BOOK_THICKNESS,
           deskTopCenter.z + (Math.random() - 0.5) * 0.015
         );
         heldBook.mesh.rotation.set(0, (Math.random() - 0.5) * 0.14, 0);
-        placedCount += 1;
+        heldBook.placed = true;
+        if (usedHint) {
+          heldBook.returnTimer = 1.1;
+          requeueLater(queue, heldBook);
+        } else {
+          placedCount += 1;
+        }
         playChime('place');
         advance();
         return;
@@ -297,13 +322,22 @@ export function createMateriasQuiz(
         heldBook.mesh.rotateX(0.45);
       }
 
-      // Wrong-pick shake animation
+      // Wrong-pick shake animation + hinted book return to shelf
       for (const e of entries) {
         if (e.shakeTimer > 0) {
           e.shakeTimer = Math.max(0, e.shakeTimer - dt);
           e.mesh.position.x = e.homePos.x + Math.sin(e.shakeTimer * 40) * 0.035;
           if (e.shakeTimer === 0) {
             e.mesh.position.x = e.homePos.x;
+          }
+        }
+        if (e.returnTimer > 0) {
+          e.returnTimer -= dt;
+          if (e.returnTimer <= 0) {
+            e.returnTimer = 0;
+            e.placed = false;
+            e.mesh.position.copy(e.homePos);
+            e.mesh.rotation.set(0, e.homeRotY, 0);
           }
         }
       }

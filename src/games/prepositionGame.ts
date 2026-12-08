@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { playChime, speakSpanish } from '../audio/speech';
 import { markQuizPassed } from '../state/progress';
 import type { ChalkboardHudHandle } from '../ui/chalkboardHud';
-import { shuffle, type QuizController } from './quizTypes';
+import { formatHintMask, requeueLater, shuffle, type QuizController } from './quizTypes';
 
 type ZoneId =
   | 'encima'
@@ -29,6 +29,7 @@ interface ZoneDef {
 
 interface PromptDef {
   spanish: string;
+  english: string;
   accepted: ZoneId[];
 }
 
@@ -129,22 +130,22 @@ const ZONES: ZoneDef[] = [
 
 // All 16 items from Preposiciones y adverbios (Vocabulario p. 76)
 const PROMPTS: PromptDef[] = [
-  { spanish: 'encima del escritorio', accepted: ['encima'] },
-  { spanish: 'sobre el escritorio', accepted: ['encima'] },
-  { spanish: 'debajo del escritorio', accepted: ['debajo'] },
-  { spanish: 'delante del escritorio', accepted: ['delante'] },
-  { spanish: 'detrás del escritorio', accepted: ['detras'] },
-  { spanish: 'a la izquierda del escritorio', accepted: ['izquierda'] },
-  { spanish: 'a la derecha de la silla', accepted: ['derecha'] },
-  { spanish: 'entre el escritorio y la silla', accepted: ['entre'] },
-  { spanish: 'al lado del escritorio', accepted: ['izquierda', 'entre'] },
-  { spanish: 'en la caja del escritorio', accepted: ['en'] },
-  { spanish: 'con el lápiz', accepted: ['con'] },
-  { spanish: 'sin el lápiz', accepted: ['sin'] },
-  { spanish: 'cerca del escritorio', accepted: ['cerca', 'delante', 'izquierda'] },
-  { spanish: 'allí', accepted: ['alli'] },
-  { spanish: 'allá', accepted: ['alla'] },
-  { spanish: 'lejos del escritorio', accepted: ['alla'] },
+  { spanish: 'encima del escritorio', english: 'on top of the desk', accepted: ['encima'] },
+  { spanish: 'sobre el escritorio', english: 'on / over the desk', accepted: ['encima'] },
+  { spanish: 'debajo del escritorio', english: 'below / under the desk', accepted: ['debajo'] },
+  { spanish: 'delante del escritorio', english: 'in front of the desk', accepted: ['delante'] },
+  { spanish: 'detrás del escritorio', english: 'behind the desk', accepted: ['detras'] },
+  { spanish: 'a la izquierda del escritorio', english: 'to the left of the desk', accepted: ['izquierda'] },
+  { spanish: 'a la derecha de la silla', english: 'to the right of the chair', accepted: ['derecha'] },
+  { spanish: 'entre el escritorio y la silla', english: 'between the desk and the chair', accepted: ['entre'] },
+  { spanish: 'al lado del escritorio', english: 'next to the desk', accepted: ['izquierda', 'entre'] },
+  { spanish: 'en la caja del escritorio', english: 'in the desk box', accepted: ['en'] },
+  { spanish: 'con el lápiz', english: 'with the pencil', accepted: ['con'] },
+  { spanish: 'sin el lápiz', english: 'without the pencil', accepted: ['sin'] },
+  { spanish: 'cerca del escritorio', english: 'near the desk', accepted: ['cerca', 'delante', 'izquierda'] },
+  { spanish: 'allí', english: 'there', accepted: ['alli'] },
+  { spanish: 'allá', english: 'over there', accepted: ['alla'] },
+  { spanish: 'lejos del escritorio', english: 'far from the desk', accepted: ['alla'] },
 ];
 
 const START_POS = new THREE.Vector3(0, 1.35, -1.15);
@@ -239,6 +240,8 @@ export function createPrepositionQuiz(
   let active = false;
   let queue: PromptDef[] = [];
   let current: PromptDef | null = null;
+  let usedHint = false;
+  let clearedCount = 0;
   let advanceTimer = 0;
   let bobTime = 0;
   let animActive = false;
@@ -259,6 +262,7 @@ export function createPrepositionQuiz(
 
   const spawnNext = () => {
     resetZoneColors();
+    usedHint = false;
     current = queue.shift() ?? null;
     if (!current) {
       markQuizPassed('preposiciones');
@@ -275,7 +279,7 @@ export function createPrepositionQuiz(
     book.position.copy(START_POS);
     hud.setPrompt(
       promptSentence(current),
-      `Quiz 4: Preposiciones  ·  Remaining: ${queue.length + 1}/${PROMPTS.length}  ·  Click the space around the desk!`
+      `Quiz 4: Preposiciones  ·  Cleared: ${clearedCount}/${PROMPTS.length}  ·  Click the space around the desk!`
     );
     speakSpanish(promptSentence(current));
   };
@@ -286,6 +290,8 @@ export function createPrepositionQuiz(
     start() {
       active = true;
       group.visible = true;
+      clearedCount = 0;
+      usedHint = false;
       advanceTimer = 0;
       queue = shuffle(PROMPTS);
       spawnNext();
@@ -298,6 +304,15 @@ export function createPrepositionQuiz(
     },
     repeatPrompt() {
       if (current) speakSpanish(promptSentence(current));
+    },
+    showHint() {
+      if (!active || !current || advanceTimer > 0) return;
+      usedHint = true;
+      playChime('select');
+      hud.setPrompt(
+        promptSentence(current),
+        `💡 Hint: ${formatHintMask(current.english)}  (Answer without hint later to clear!)`
+      );
     },
     getShootTargets() {
       return [];
@@ -323,10 +338,19 @@ export function createPrepositionQuiz(
         mat.color.setHex(0x22c55e);
         mat.opacity = 0.5;
         playChime('correct');
-        hud.setPrompt(
-          `✓ ¡Muy bien! El libro está ${current.spanish}.`,
-          `Quiz 4: Preposiciones  ·  Remaining: ${queue.length}/${PROMPTS.length}`
-        );
+        if (usedHint) {
+          requeueLater(queue, current);
+          hud.setPrompt(
+            `✓ ¡Muy bien! El libro está ${current.spanish}.`,
+            'Hint used — this word will come back later!'
+          );
+        } else {
+          clearedCount += 1;
+          hud.setPrompt(
+            `✓ ¡Muy bien! El libro está ${current.spanish}.`,
+            `Quiz 4: Preposiciones  ·  Cleared: ${clearedCount}/${PROMPTS.length}`
+          );
+        }
         speakSpanish(`El libro está ${current.spanish}`);
         advanceTimer = 1.65;
       } else {
