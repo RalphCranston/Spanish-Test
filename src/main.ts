@@ -3,6 +3,7 @@ import { DECKS, LOCUS_OBJECTS, type DeckId } from './data/curriculum';
 import { buildClassroom } from './scene/classroom';
 import { createLocusPanel, type GameMode } from './ui/locusPanel';
 import { createFlashcardBoard } from './ui/flashcardBoard';
+import { createPrepositionGame } from './games/prepositionGame';
 import { createCanvasTexture } from './ui/canvasTexture';
 import { setupXR } from './vr/xrSetup';
 import { createLocomotion } from './vr/locomotion';
@@ -12,11 +13,13 @@ const xr = setupXR();
 const classroom = buildClassroom();
 const locusPanel = createLocusPanel();
 const flashcardBoard = createFlashcardBoard();
+const prepGame = createPrepositionGame();
 
 xr.scene.add(classroom.root);
 xr.scene.add(locusPanel.group);
 xr.scene.add(locusPanel.quizBanner);
 xr.scene.add(flashcardBoard.group);
+xr.scene.add(prepGame.group);
 
 // In-VR Mode Toggle button on the front wall next to the chalkboard
 let vrQuizBtnTex: THREE.CanvasTexture | null = null;
@@ -56,6 +59,7 @@ const getAllTargets = (): THREE.Object3D[] => {
   const targets: THREE.Object3D[] = [
     ...classroom.interactiveMeshes,
     ...flashcardBoard.interactiveMeshes,
+    ...prepGame.interactiveMeshes,
     vrQuizBtn,
   ];
   if (locusPanel.group.visible) {
@@ -68,6 +72,7 @@ const getAllTargets = (): THREE.Object3D[] => {
 const btnExplore = document.getElementById('btn-mode-explore') as HTMLButtonElement;
 const btnQuiz = document.getElementById('btn-mode-quiz') as HTMLButtonElement;
 const btnSummon = document.getElementById('btn-summon-board') as HTMLButtonElement;
+const btnGotoPrep = document.getElementById('btn-goto-prep') as HTMLButtonElement;
 const deckSelect = document.getElementById('deck-select') as HTMLSelectElement;
 const hudStats = document.getElementById('hud-stats') as HTMLDivElement;
 
@@ -95,13 +100,18 @@ btnQuiz.addEventListener('click', () => syncModeUI('quiz'));
 btnSummon.addEventListener('click', () => {
   flashcardBoard.summonInFrontOf(xr.rig.position, locomotion.getDesktopYaw());
 });
+btnGotoPrep.addEventListener('click', () => {
+  xr.rig.position.set(1.4, 0, 2.3);
+  xr.rig.rotation.y = 0;
+  locomotion.setDesktopYaw(0);
+});
 deckSelect.addEventListener('change', () => {
   flashcardBoard.setDeck(deckSelect.value as DeckId);
 });
 
 const refreshStats = () => {
   const p = getProgress();
-  hudStats.textContent = `Loci discovered: ${p.discoveredLoci.length}/${LOCUS_OBJECTS.length} · Cards mastered: ${p.masteredCards.length} · Best quiz streak: ${p.bestStreak}`;
+  hudStats.textContent = `Loci discovered: ${p.discoveredLoci.length}/${LOCUS_OBJECTS.length} · Cards mastered: ${p.masteredCards.length} · Best quiz streak: ${p.bestStreak} · ¿Dónde está? best: ${p.prepositionBest}/10`;
 };
 refreshStats();
 onProgressChange(refreshStats);
@@ -115,6 +125,9 @@ const handleHit = (hit: THREE.Intersection | null) => {
   if (uiAction) {
     if (uiAction === 'toggle-quiz-mode') {
       syncModeUI(locusPanel.getMode() === 'explore' ? 'quiz' : 'explore');
+      return;
+    }
+    if (prepGame.handleAction(uiAction)) {
       return;
     }
     if (flashcardBoard.handleAction(uiAction)) {
@@ -179,6 +192,7 @@ xr.renderer.setAnimationLoop((now) => {
 
   classroom.update(now / 1000);
   flashcardBoard.update(dt);
+  prepGame.update(dt);
 
   xr.camera.getWorldPosition(camWorldPos);
   locusPanel.update(camWorldPos);

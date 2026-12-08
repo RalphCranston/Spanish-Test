@@ -4,20 +4,22 @@ export interface ProgressState {
   discoveredLoci: string[];
   masteredCards: string[];
   bestStreak: number;
+  prepositionBest: number;
 }
 
 function loadState(): ProgressState {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return { discoveredLoci: [], masteredCards: [], bestStreak: 0 };
+    if (!raw) return { discoveredLoci: [], masteredCards: [], bestStreak: 0, prepositionBest: 0 };
     const parsed = JSON.parse(raw) as Partial<ProgressState>;
     return {
       discoveredLoci: Array.isArray(parsed.discoveredLoci) ? parsed.discoveredLoci : [],
       masteredCards: Array.isArray(parsed.masteredCards) ? parsed.masteredCards : [],
       bestStreak: typeof parsed.bestStreak === 'number' ? parsed.bestStreak : 0,
+      prepositionBest: typeof parsed.prepositionBest === 'number' ? parsed.prepositionBest : 0,
     };
   } catch {
-    return { discoveredLoci: [], masteredCards: [], bestStreak: 0 };
+    return { discoveredLoci: [], masteredCards: [], bestStreak: 0, prepositionBest: 0 };
   }
 }
 
@@ -63,6 +65,13 @@ export function setCardMastered(cardId: string, mastered: boolean): void {
 export function recordStreak(streak: number): void {
   if (streak > state.bestStreak) {
     state.bestStreak = streak;
+    saveState();
+  }
+}
+
+export function recordPrepositionScore(score: number): void {
+  if (score > state.prepositionBest) {
+    state.prepositionBest = score;
     saveState();
   }
 }

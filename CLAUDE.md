@@ -45,6 +45,8 @@ Spanish Test/
     │   └── speech.ts           # Web Speech API (es-MX/es-ES TTS) + Web Audio API chimes
     ├── scene/
     │   └── classroom.ts        # Room 1 ("La Clase") + 16 interactive 3D Method of Loci objects + live clock
+    ├── games/
+    │   └── prepositionGame.ts  # "¿Dónde está?" click-to-place prepositions mini-game station
     ├── ui/
     │   ├── canvasTexture.ts    # CanvasTexture + rounded rect + word-wrap helpers
     │   ├── locusPanel.ts       # Floating 3D locus info card + Loci Quiz mode banner & scoring
@@ -87,10 +89,10 @@ npm run build:pages  # Typecheck + build static PWA into docs/ + create docs/.no
 
 ## 5. Prioritized Roadmap for Next Features
 
-Build these incrementally, verifying `npm run typecheck && npm run build:pages` after each milestone:
+Build these incrementally, verifying `npm run typecheck && npm run build:pages` after each milestone. Mini-games go in `src/games/`, expose `{ group, interactiveMeshes, handleAction, update }`, and wire into `src/main.ts`:
 
-1. **Prepositions Interactive Mini-Game ("¿Dónde está el libro?")**:
-   - Let the student grab or click-place a 3D object (`el libro`, `la mochila`, `la pluma`) into target zones relative to `la mesa` / `la silla` (`encima de`, `debajo de`, `al lado de`, `delante de`, `detrás de`, `a la derecha de`, `a la izquierda de`, `entre`).
+1. ✅ **Prepositions Interactive Mini-Game ("¿Dónde está?")**:
+   - Implemented in `src/games/prepositionGame.ts`: click-to-place station (`la mesa` & `la silla`) with 8 spatial target zones, 10-question rounds, spoken prompts, hints, and `prepositionBest` persistence.
 2. **Telling Time Interactive 3D Clock ("¿Qué hora es?")**:
    - Upgrade `el reloj` (or add a dedicated station) so the game prompts a time in Spanish (*"Son las nueve menos cuarto"* or *"Es la una y media"*) and the student rotates the clock hands or picks from 3D digital/analog choices.
 3. **Room 2: "La Biblioteca y El Campus" (Portal through `la puerta`)**:

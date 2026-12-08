@@ -22,14 +22,15 @@ Like `BombersCanyon` and `RoboWarMR`, this project builds a static PWA bundle in
 
 ### Meta Quest 3 (In VR)
 - **Point & Trigger:** Click any of the 16 classroom objects to hear its Spanish pronunciation and view its Method of Loci card, or interact with the 3D Flashcard Board and `Start Loci Quiz` wall button.
+- **¿Dónde está? Prepositions Station:** Walk to the table + chair station right of center, press **▶ Empezar**, and click where the prompted item goes (`encima de`, `debajo de`, `entre`, etc.).
 - **Left Thumbstick:** Smooth walk around the classroom.
 - **Right Thumbstick:** 30° snap turn.
 
 ### Desktop (Mac Browser Testing)
-- **Click:** Select classroom objects or Flashcard Board buttons.
+- **Click:** Select classroom objects, Flashcard Board buttons, or ¿Dónde está? target zones.
 - **WASD / Arrow Keys:** Move around.
 - **Q / E or Right-Drag:** Look / turn around.
-- **Top-left HUD:** Switch between **Explore Loci** and **Loci Quiz**, summon the Flashcard Board in front of you, or jump to any of the 10 study decks.
+- **Top-left HUD:** Switch between **Explore Loci** and **Loci Quiz**, summon the Flashcard Board, jump straight to the **¿Dónde está? Game** station, or switch among the 10 study decks.
 
 ---
 

@@ -10,6 +10,7 @@ export interface RoomBounds {
 export interface LocomotionController {
   update: (dt: number, session: XRSession | null, camera: THREE.PerspectiveCamera) => void;
   getDesktopYaw: () => number;
+  setDesktopYaw: (yaw: number) => void;
 }
 
 export function createLocomotion(
@@ -57,6 +58,10 @@ export function createLocomotion(
   return {
     getDesktopYaw() {
       return rig.rotation.y + desktopYaw;
+    },
+    setDesktopYaw(yaw: number) {
+      desktopYaw = yaw;
+      desktopPitch = 0;
     },
     update(dt, session, activeCamera) {
       if (snapCooldown > 0) snapCooldown -= dt;
