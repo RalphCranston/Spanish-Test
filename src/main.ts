@@ -221,6 +221,9 @@ xr.renderer.setAnimationLoop((now) => {
   slingshot.update(dt, getShootTargets());
 
   if (session) {
+    if (!slingMode) {
+      slingshot.updateVrArc(ctrlOrigin, ctrlDir, false);
+    }
     xr.controllers.forEach((ctrlHandle, idx) => {
       ctrlHandle.line.visible = !slingMode || idx === 0;
       if (slingMode && idx === 1) {

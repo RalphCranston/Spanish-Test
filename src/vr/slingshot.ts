@@ -157,6 +157,9 @@ export function createSlingshot(scene: THREE.Scene): SlingshotHandle {
     model,
     setVisible(visible) {
       model.visible = visible;
+      if (!visible) {
+        for (const d of arcDots) d.visible = false;
+      }
     },
     attachToParent(parent, isDesktop) {
       isDesktopMode = isDesktop;
