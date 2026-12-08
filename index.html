@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+    <meta name="theme-color" content="#1e293b" />
+    <title>Palacio de Español VR</title>
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+        background: #141a24;
+        font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+        color: #f8fafc;
+      }
+      #hud {
+        position: fixed;
+        top: 14px;
+        left: 14px;
+        z-index: 10;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        max-width: 340px;
+        background: rgba(15, 23, 42, 0.82);
+        backdrop-filter: blur(8px);
+        border: 1px solid rgba(255, 255, 255, 0.14);
+        border-radius: 12px;
+        padding: 12px 14px;
+        pointer-events: auto;
+      }
+      #hud h1 {
+        margin: 0;
+        font-size: 16px;
+        font-weight: 700;
+        color: #fbbf24;
+      }
+      #hud p {
+        margin: 0;
+        font-size: 12px;
+        line-height: 1.4;
+        color: #cbd5e1;
+      }
+      .hud-row {
+        display: flex;
+        gap: 6px;
+        flex-wrap: wrap;
+        align-items: center;
+      }
+      .hud-btn {
+        appearance: none;
+        border: 1px solid rgba(255, 255, 255, 0.2);
+        background: #1e293b;
+        color: #f8fafc;
+        border-radius: 8px;
+        padding: 6px 10px;
+        font-size: 12px;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      .hud-btn:hover {
+        background: #334155;
+      }
+      .hud-btn.active {
+        background: #d97706;
+        border-color: #fbbf24;
+        color: #0f172a;
+      }
+      select.hud-select {
+        width: 100%;
+        background: #1e293b;
+        color: #f8fafc;
+        border: 1px solid rgba(255, 255, 255, 0.2);
+        border-radius: 8px;
+        padding: 6px 8px;
+        font-size: 12px;
+      }
+      #hud-stats {
+        font-size: 11px;
+        color: #94a3b8;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="hud">
+      <h1>Palacio de Español VR</h1>
+      <p>Point &amp; click objects to study (Method of Loci), or use the 3D Flashcard Board. Desktop: WASD move, right-drag look, click objects.</p>
+      <div class="hud-row">
+        <button class="hud-btn active" id="btn-mode-explore">Explore Loci</button>
+        <button class="hud-btn" id="btn-mode-quiz">Loci Quiz</button>
+        <button class="hud-btn" id="btn-summon-board">Bring Cards Here</button>
+      </div>
+      <select id="deck-select" class="hud-select" aria-label="Study Deck"></select>
+      <div id="hud-stats">Loci discovered: 0/16 · Cards mastered: 0</div>
+    </div>
+
+    <script type="module" src="/src/main.ts"></script>
+    <script>
+      if ('serviceWorker' in navigator && location.protocol === 'https:') {
+        window.addEventListener('load', () => {
+          navigator.serviceWorker.register('./sw.js').catch(() => {});
+        });
+      }
+    </script>
+  </body>
+</html>

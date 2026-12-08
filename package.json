@@ -1,0 +1,23 @@
+{
+  "name": "palacio-de-espanol",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host",
+    "dev:http": "SP_HTTP=1 vite --host",
+    "build": "tsc --noEmit && vite build",
+    "build:pages": "tsc --noEmit && vite build --outDir docs --emptyOutDir && touch docs/.nojekyll",
+    "preview": "vite preview --host",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "three": "^0.174.0"
+  },
+  "devDependencies": {
+    "@types/three": "^0.174.0",
+    "@vitejs/plugin-basic-ssl": "^1.2.0",
+    "typescript": "^5.7.3",
+    "vite": "^6.2.0"
+  }
+}
