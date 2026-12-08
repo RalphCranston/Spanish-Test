@@ -1126,7 +1126,7 @@ export function createLaClaseQuiz(
       current.mesh.scale.setScalar(1);
     }
     updateBanner();
-    speakSpanish(current.def.speak);
+    speakSpanish(current.def.speak, `clase:${current.def.id}`);
   };
 
   return {
@@ -1152,7 +1152,7 @@ export function createLaClaseQuiz(
       current = null;
     },
     repeatPrompt() {
-      if (current) speakSpanish(current.def.speak);
+      if (current) speakSpanish(current.def.speak, `clase:${current.def.id}`);
     },
     showHint() {
       if (!active || !current) return;
@@ -1181,7 +1181,7 @@ export function createLaClaseQuiz(
               advance();
               return 'explode';
             }
-            speakSpanish(current.def.speak);
+            speakSpanish(current.def.speak, `clase:${current.def.id}`);
             return 'bounce';
           },
         }));

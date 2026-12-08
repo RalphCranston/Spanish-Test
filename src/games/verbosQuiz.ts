@@ -184,7 +184,7 @@ export function createVerbosQuiz(
       current.mesh.visible = true;
     }
     updateBanner();
-    speakSpanish(current.def.speak);
+    speakSpanish(current.def.speak, `verb:${current.def.id}`);
   };
 
   return {
@@ -210,7 +210,7 @@ export function createVerbosQuiz(
       current = null;
     },
     repeatPrompt() {
-      if (current) speakSpanish(current.def.speak);
+      if (current) speakSpanish(current.def.speak, `verb:${current.def.id}`);
     },
     showHint() {
       if (!active || !current) return;
@@ -239,7 +239,7 @@ export function createVerbosQuiz(
               advance();
               return 'explode';
             }
-            speakSpanish(current.def.speak);
+            speakSpanish(current.def.speak, `verb:${current.def.id}`);
             return 'bounce';
           },
         }));

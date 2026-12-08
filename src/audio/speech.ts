@@ -1,4 +1,34 @@
+import { TEACHER_SPRITE } from './teacherSprite';
+
 let audioCtx: AudioContext | null = null;
+let teacherAudio: HTMLAudioElement | null = null;
+let spriteStopTimer: number | null = null;
+let spriteEndTime = 0;
+let playToken = 0;
+
+function getTeacherAudio(): HTMLAudioElement | null {
+  if (typeof window === 'undefined' || typeof Audio === 'undefined') return null;
+  if (!teacherAudio) {
+    teacherAudio = new Audio('./audio/teacher.mp3');
+    teacherAudio.preload = 'auto';
+    teacherAudio.addEventListener('timeupdate', () => {
+      if (teacherAudio && spriteEndTime > 0 && teacherAudio.currentTime >= spriteEndTime) {
+        teacherAudio.pause();
+        spriteEndTime = 0;
+        if (spriteStopTimer !== null) {
+          window.clearTimeout(spriteStopTimer);
+          spriteStopTimer = null;
+        }
+      }
+    });
+    teacherAudio.load();
+  }
+  return teacherAudio;
+}
+
+if (typeof window !== 'undefined') {
+  getTeacherAudio();
+}
 
 function ensureAudioContext(): AudioContext | null {
   if (typeof window === 'undefined') return null;
@@ -96,7 +126,7 @@ export function playChime(kind: ChimeKind): void {
   }
 }
 
-export function speakSpanish(rawText: string): void {
+function speakWithTts(rawText: string): void {
   if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
   try {
     const text = rawText
@@ -120,4 +150,57 @@ export function speakSpanish(rawText: string): void {
   } catch {
     // Ignore speech synthesis failures on restricted browsers
   }
+}
+
+function stopSprite(): void {
+  if (spriteStopTimer !== null && typeof window !== 'undefined') {
+    window.clearTimeout(spriteStopTimer);
+    spriteStopTimer = null;
+  }
+  spriteEndTime = 0;
+  if (teacherAudio && !teacherAudio.paused) {
+    teacherAudio.pause();
+  }
+}
+
+export function speakSpanish(rawText: string, clipId?: string): void {
+  playToken += 1;
+  const myToken = playToken;
+  stopSprite();
+
+  const span = clipId ? TEACHER_SPRITE[clipId] : undefined;
+  const audio = span ? getTeacherAudio() : null;
+
+  if (span && audio) {
+    const [start, end] = span;
+    const playClip = () => {
+      if (myToken !== playToken) return;
+      spriteEndTime = end;
+      audio.currentTime = start;
+      const durMs = Math.max(150, (end - start) * 1000 + 60);
+      spriteStopTimer = window.setTimeout(() => {
+        if (myToken === playToken) {
+          audio.pause();
+          spriteEndTime = 0;
+        }
+      }, durMs);
+
+      audio.play().catch(() => {
+        if (myToken === playToken) {
+          stopSprite();
+          speakWithTts(rawText);
+        }
+      });
+    };
+
+    if (audio.readyState >= 1) {
+      playClip();
+    } else {
+      audio.addEventListener('loadedmetadata', playClip, { once: true });
+      audio.load();
+    }
+    return;
+  }
+
+  speakWithTts(rawText);
 }

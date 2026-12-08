@@ -116,7 +116,7 @@ export function createDiasQuiz(
       current.mesh.visible = true;
     }
     updateBanner();
-    speakSpanish(current.def.spanish);
+    speakSpanish(current.def.spanish, `dia:${current.def.id}`);
   };
 
   return {
@@ -144,7 +144,7 @@ export function createDiasQuiz(
       current = null;
     },
     repeatPrompt() {
-      if (current) speakSpanish(current.def.spanish);
+      if (current) speakSpanish(current.def.spanish, `dia:${current.def.id}`);
     },
     showHint() {
       if (!active || !current) return;
@@ -173,7 +173,7 @@ export function createDiasQuiz(
               advance();
               return 'explode';
             }
-            speakSpanish(current.def.spanish);
+            speakSpanish(current.def.spanish, `dia:${current.def.id}`);
             return 'bounce';
           },
         }));

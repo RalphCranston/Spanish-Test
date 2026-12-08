@@ -212,7 +212,7 @@ export function createMateriasQuiz(
       currentTarget.mesh.rotation.set(0, currentTarget.homeRotY, 0);
     }
     updateBanner();
-    speakSpanish(promptFor(currentTarget));
+    speakSpanish(promptFor(currentTarget), `mat:${currentTarget.def.id}`);
   };
 
   const tempPos = new THREE.Vector3();
@@ -249,7 +249,7 @@ export function createMateriasQuiz(
       stackTarget.visible = false;
     },
     repeatPrompt() {
-      if (currentTarget) speakSpanish(promptFor(currentTarget));
+      if (currentTarget) speakSpanish(promptFor(currentTarget), `mat:${currentTarget.def.id}`);
     },
     showHint() {
       if (!active || !currentTarget) return;
@@ -305,7 +305,7 @@ export function createMateriasQuiz(
       } else {
         clicked.shakeTimer = 0.45;
         playChime('wrong');
-        speakSpanish(promptFor(currentTarget));
+        speakSpanish(promptFor(currentTarget), `mat:${currentTarget.def.id}`);
       }
     },
     update(dt) {
